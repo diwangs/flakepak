@@ -1,0 +1,220 @@
+--- a/src/builder-git.c
++++ b/src/builder-git.c
+@@ -333,7 +333,10 @@
+   g_mkdir_with_parents (git_dir_path, 0755);
+ 
+   /* Technically a path isn't a uri but if it's absolute it should still be unique. */
+-  filename = builder_uri_to_filename (url_or_path);
++  if (g_getenv ("FLAKEPAK_PINNED_GIT") && g_str_has_prefix (url_or_path, "https://"))
++    filename = g_compute_checksum_for_string (G_CHECKSUM_SHA256, url_or_path, -1);
++  else
++    filename = builder_uri_to_filename (url_or_path);
+   return g_file_get_child (git_dir, filename);
+ }
+ 
+@@ -383,7 +386,10 @@
+   char *start;
+   char *parent_path;
+ 
+-  if (!g_str_has_prefix (relpath, "../"))
++  gboolean pinned = g_getenv ("FLAKEPAK_PINNED_GIT") != NULL;
++
++  if (!g_str_has_prefix (relpath, "../") &&
++      !(pinned && g_str_has_prefix (relpath, "./")))
+     return g_strdup (orig_relpath);
+ 
+   if (parent[strlen (parent) - 1] == '/')
+@@ -413,7 +419,24 @@
+       *last_slash = 0;
+     }
+ 
++  if (pinned && g_str_has_prefix (relpath, "./"))
++    relpath += 2;
++
+   return g_strconcat (parent, "/", relpath, NULL);
++}
++
++static gboolean
++pinned_submodule_path_valid (const char *path)
++{
++  g_auto(GStrv) parts = g_strsplit (path, "/", -1);
++  for (gsize i = 0; parts[i] != NULL; i++)
++    {
++      if (*parts[i] == '\0' || g_str_equal (parts[i], ".") ||
++          g_str_equal (parts[i], "..") || g_ascii_strcasecmp (parts[i], ".git") == 0 ||
++          strpbrk (parts[i], "\\\r\n") != NULL)
++        return FALSE;
++    }
++  return TRUE;
+ }
+ 
+ static gboolean
+@@ -452,6 +475,7 @@
+         {
+           g_autofree gchar *submodule = NULL;
+           g_autofree gchar *path = NULL;
++          g_autofree gchar *update_method = NULL;
+           g_autofree gchar *relative_url = NULL;
+           g_autofree gchar *absolute_url = NULL;
+           g_autofree gchar *ls_tree = NULL;
+@@ -463,11 +487,20 @@
+           if (!g_str_has_prefix (submodule, "submodule \""))
+             continue;
+ 
++          if (g_getenv ("FLAKEPAK_PINNED_GIT"))
++            {
++              update_method = g_key_file_get_string (key_file, submodule, "update", NULL);
++              if (g_strcmp0 (update_method, "none") == 0)
++                continue;
++            }
++
+           path = g_key_file_get_string (key_file, submodule, "path", error);
+           if (path == NULL)
+             return FALSE;
+           /* Remove any trailing whitespace */
+           g_strchomp (path);
++          if (g_getenv ("FLAKEPAK_PINNED_GIT") && !pinned_submodule_path_valid (path))
++            return flatpak_fail (error, "Invalid Git submodule path %s in %s", path, repo_location);
+ 
+           relative_url = g_key_file_get_string (key_file, submodule, "url", error);
+           /* Remove any trailing whitespace */
+@@ -476,7 +509,8 @@
+           if (absolute_url == NULL)
+             return FALSE;
+ 
+-          if (!git (mirror_dir, &ls_tree, 0, error, "ls-tree", revision, path, NULL))
++          if (!git (mirror_dir, &ls_tree, 0, error, "--literal-pathspecs",
++                    "ls-tree", revision, "--", path, NULL))
+             return FALSE;
+ 
+           lines = g_strsplit (g_strstrip (ls_tree), "\n", 0);
+@@ -489,6 +523,9 @@
+           if (g_strcmp0 (words[0], "160000") != 0)
+             continue;
+ 
++          if (g_getenv ("FLAKEPAK_PINNED_GIT") && !g_str_has_prefix (absolute_url, "https://"))
++            return flatpak_fail (error, "Git submodule %s in %s at %s requires HTTPS: %s",
++                                 path, repo_location, words[2], absolute_url);
+           g_debug ("mirror submodule %s at revision %s\n", absolute_url, words[2]);
+           if (shallow)
+             {
+@@ -498,7 +535,10 @@
+           else
+             {
+               if (!builder_git_mirror_repo (absolute_url, destination_path, flags, words[2], context, error))
+-                return FALSE;
++                {
++                  g_prefix_error (error, "%s submodule %s at %s: ", repo_location, path, words[2]);
++                  return FALSE;
++                }
+             }
+         }
+     }
+@@ -535,6 +575,29 @@
+   gboolean disable_fsck = (flags & FLATPAK_GIT_MIRROR_FLAGS_DISABLE_FSCK) != 0;
+ 
+   gboolean git_supports_fsck_and_shallow = git_version_supports_fsck_and_shallow ();
++
++  const char *pinned_git = g_getenv ("FLAKEPAK_PINNED_GIT");
++  if (pinned_git && g_str_has_prefix (repo_location, "https://"))
++    {
++      g_autoptr(GFile) raw_dir = g_file_get_child (builder_context_get_state_dir (context), "pinned-git");
++      g_autofree char *raw_path = g_file_get_path (raw_dir);
++      g_autofree char *checkout_path = NULL;
++      const char *depth = (flags & FLATPAK_GIT_MIRROR_FLAGS_DISABLE_SHALLOW) ? "full" : "shallow";
++      const char *argv[] = { pinned_git, "acquire", raw_path, repo_location, ref, depth, NULL };
++
++      if (g_getenv ("FLAKEPAK_GIT_OFFLINE"))
++        return flatpak_fail (error, "Missing offline Git mirror for %s at %s", repo_location, ref);
++      if (!flatpak_spawnv (NULL, &checkout_path, 0, error, argv, NULL))
++        return FALSE;
++      g_strchomp (checkout_path);
++      if (flags & FLATPAK_GIT_MIRROR_FLAGS_MIRROR_SUBMODULES)
++        {
++          g_autoptr(GFile) raw_mirror = g_file_new_for_path (checkout_path);
++          return git_mirror_submodules (repo_location, destination_path, FALSE, flags,
++                                        raw_mirror, ref, context, error);
++        }
++      return TRUE;
++    }
+ 
+   cache_mirror_dir = git_get_mirror_dir (repo_location, context);
+ 
+@@ -881,13 +944,16 @@
+             return FALSE;
+           /* Remove any trailing whitespace */
+           g_strchomp (path);
++          if (g_getenv ("FLAKEPAK_PINNED_GIT") && !pinned_submodule_path_valid (path))
++            return flatpak_fail (error, "Invalid Git submodule path %s in %s", path, repo_location);
+ 
+           relative_url = g_key_file_get_string (key_file, submodule, "url", error);
+           absolute_url = make_absolute (repo_location, relative_url, error);
+           if (absolute_url == NULL)
+             return FALSE;
+ 
+-          if (!git (checkout_dir, &ls_tree, 0, error, "ls-tree", revision, path, NULL))
++          if (!git (checkout_dir, &ls_tree, 0, error, "--literal-pathspecs",
++                    "ls-tree", revision, "--", path, NULL))
+             return FALSE;
+ 
+           lines = g_strsplit (g_strstrip (ls_tree), "\n", 0);
+@@ -901,6 +967,12 @@
+             continue;
+ 
+           mirror_dir = git_get_mirror_dir (absolute_url, context);
++          if (g_getenv ("FLAKEPAK_PINNED_GIT") &&
++              (!g_str_has_prefix (absolute_url, "https://") ||
++               !git (mirror_dir, NULL, G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, "cat-file",
++                     "-e", words[2], NULL)))
++            return flatpak_fail (error, "Missing offline Git submodule %s in %s: %s at %s",
++                                 path, repo_location, absolute_url, words[2]);
+           mirror_dir_as_url = g_file_get_uri (mirror_dir);
+           option = g_strdup_printf ("submodule.%s.url", name);
+ 
+@@ -909,8 +981,11 @@
+             return FALSE;
+ 
+           if (!git (checkout_dir, NULL, 0, error,
+-                    "-c", "protocol.file.allow=always", "submodule", "update", "--init", path, NULL))
+-            return FALSE;
++                    "-c", "protocol.file.allow=always", "submodule", "update", "--init", "--", path, NULL))
++            {
++              g_prefix_error (error, "%s submodule %s at %s: ", repo_location, path, words[2]);
++              return FALSE;
++            }
+ 
+           child_dir = g_file_resolve_relative_path (checkout_dir, path);
+ 
+--- a/src/builder-source-git.c
++++ b/src/builder-source-git.c
+@@ -199,6 +199,8 @@
+ get_branch (BuilderSourceGit *self,
+             const char       *repo_location)
+ {
++  if (g_getenv ("FLAKEPAK_PINNED_GIT") && g_str_has_prefix (repo_location, "https://"))
++    return self->commit;
+   if (self->branch)
+     return self->branch;
+   else if (self->tag)
+@@ -260,7 +262,11 @@
+   if (location == NULL)
+     return FALSE;
+ 
+-  if (self->tag != NULL && self->branch != NULL)
++  gboolean pinned = g_getenv ("FLAKEPAK_PINNED_GIT") && g_str_has_prefix (location, "https://");
++  if (pinned && (self->commit == NULL || strlen (self->commit) != 40 ||
++                 strspn (self->commit, "0123456789abcdef") != 40))
++    return flatpak_fail (error, "Git source requires a full Git commit: %s", location);
++  if (!pinned && self->tag != NULL && self->branch != NULL)
+     return flatpak_fail (error, "Both tag (%s) and branch (%s) specified for git source", self->tag, self->branch);
+ 
+   if (!self->disable_submodules)
+@@ -282,7 +288,7 @@
+                                 error))
+     return FALSE;
+ 
+-  if (self->commit != NULL && (self->branch != NULL || self->tag != NULL))
++  if (!pinned && self->commit != NULL && (self->branch != NULL || self->tag != NULL))
+     {
+       /* We want to support the commit being both a tag object and the real commit object that it points too */
+       g_autofree char *current_commit = builder_git_get_current_commit (location, get_branch (self, location), FALSE, context, error);

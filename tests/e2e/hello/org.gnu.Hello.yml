@@ -1,0 +1,22 @@
+# GNU Hello built from source against a real Flathub runtime. Used by the
+# opt-in end-to-end manifest test (nix run .#test-e2e-manifest).
+id: org.gnu.Hello
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+command: hello
+appstream-compose: false
+separate-locales: false
+modules:
+  - name: hello
+    sources:
+      - type: archive
+        url: https://ftp.gnu.org/gnu/hello/hello-2.12.3.tar.gz
+        sha256: 0d5f60154382fee10b114a1c34e785d8b1f492073ae2d3a6f7b147687b366aa0
+  - name: metainfo
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 org.gnu.Hello.metainfo.xml -t /app/share/metainfo
+    sources:
+      - type: file
+        path: org.gnu.Hello.metainfo.xml

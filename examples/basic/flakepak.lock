@@ -1,0 +1,86 @@
+{
+  "applications": {
+    "org.gnome.Calculator": {
+      "fallback": {
+        "candidateRevision": "6d83df014422",
+        "confidence": "subject-and-app-id",
+        "evidence": "ostree-commit-subject",
+        "manifest": "org.gnome.Calculator.json",
+        "repository": "https://github.com/flathub/org.gnome.Calculator.git",
+        "revision": "6d83df014422a3f7a79551b9c35f5262671f2ee3",
+        "treeHash": "sha256-yrkfVaddifDUpNmoYlt2+jCtBdaKiNWRqIkrC5SDLYE="
+      },
+      "primary": "app/org.gnome.Calculator/x86_64/stable",
+      "related": [
+        "runtime/org.freedesktop.Platform.GL.default/x86_64/26.08",
+        "runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra",
+        "runtime/org.freedesktop.Platform.codecs-extra/x86_64/26.08-extra",
+        "runtime/org.gnome.Calculator.Locale/x86_64/stable",
+        "runtime/org.gnome.Platform.Locale/x86_64/51"
+      ],
+      "request": {
+        "branch": "stable",
+        "pin": {
+          "commit": null,
+          "version": null
+        },
+        "provider": "flathub"
+      },
+      "runtime": "runtime/org.gnome.Platform/x86_64/51"
+    }
+  },
+  "remote": {
+    "collectionId": "org.flathub.Stable",
+    "gpgKeySha256": "8bdc20abc4e19c0796460beb5bfe0e7aa4138716999e19c6f2dbdd78cc41aeaa",
+    "name": "flathub",
+    "url": "https://dl.flathub.org/repo/"
+  },
+  "revisions": {
+    "app/org.gnome.Calculator/x86_64/stable": {
+      "commit": "00516a24d410ad62ed3e955fa5deb5af221ab6b181ed5549103f3670d10d2fca",
+      "contentChecksum": "6282dddbb4b131887862c029a9f20f5f0e45a3cf587de491a9be64ae676ff418",
+      "metadata": {
+        "version": "51.1"
+      },
+      "narHash": "sha256-fw3N8o0hfQNCrhWt7IDB3px+npGhrlGGwMbiHL5IES0=",
+      "provider": "flathub"
+    },
+    "runtime/org.freedesktop.Platform.GL.default/x86_64/26.08": {
+      "commit": "6e13eeacd3ed93efc87c7650b7eceae608b0cf9b755508f93fa855604c0e50f1",
+      "contentChecksum": "854f5ebeaceaf0b92616a2e1b79777aa6da6791b5c0ab2300a4bb9cc3f4a1859",
+      "narHash": "sha256-LlfjxJ04sRg1btBo/eT62p3kL2hNKdrw5Uidv+F/PaM=",
+      "provider": "flathub"
+    },
+    "runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra": {
+      "commit": "1e76ee77484e8429c4324539f9994133cd1adee577534193e85ebf5055f3242f",
+      "contentChecksum": "638769b910c9fd3caece0c47b5add4fa91dc9310fcc8a670b3253f2b0bd5f4b0",
+      "narHash": "sha256-4QC9WYoumqdW2sAG4Xf6tvacqLF6uZGkED9c+3GX9Lg=",
+      "provider": "flathub"
+    },
+    "runtime/org.freedesktop.Platform.codecs-extra/x86_64/26.08-extra": {
+      "commit": "489bb3dc0967e14c50213a9b64724fa2ff16e41a592af1191e779979257e8db2",
+      "contentChecksum": "cf8b311f20655363cd8dbaf14f6b9cec447e5a6e8dbf9148303856aa1ed0510e",
+      "narHash": "sha256-pEQqk5cvc1bVWImpV7VMR0n2Egixb2QBBNaER83LL+8=",
+      "provider": "flathub"
+    },
+    "runtime/org.gnome.Calculator.Locale/x86_64/stable": {
+      "commit": "c96db504f5fafa32330402cb4dbe5d2ae137acb9cbe663ecaa0ef59b85ac97b9",
+      "contentChecksum": "f7f65dd48d1f1947c186d333db03459026b83058349413da514f03f063f98a3c",
+      "narHash": "sha256-QLnHNDizXOTDJ1W1VrCHpBIAnqh3QwsY5LmZUqkHn6Q=",
+      "provider": "flathub"
+    },
+    "runtime/org.gnome.Platform.Locale/x86_64/51": {
+      "commit": "382af93a53fe84c815bd75ec58ce279d1bbe1e0c0a660ba8e0559174daadb3d9",
+      "contentChecksum": "5e76b381420003793a72d64967cc850597640af8caaf981d750834fdfb4ce9a1",
+      "narHash": "sha256-1zt/Eb1Vwv/n/nWobdVEinjAH813nQxbjFxZ/MHViTM=",
+      "provider": "flathub"
+    },
+    "runtime/org.gnome.Platform/x86_64/51": {
+      "commit": "b0baa6512906adf195d93546b516daf5a0e4dbe0bacb57316905b176c860564a",
+      "contentChecksum": "75d8da8d36b6080032ece7e8e5e0c7294b7842c1932385209a00547968616a66",
+      "narHash": "sha256-G2mjgchuKYzSoRsgZpc4/7rAOyiVhe19DHcGtB3Pfyk=",
+      "provider": "flathub"
+    }
+  },
+  "schemaVersion": 1
+}

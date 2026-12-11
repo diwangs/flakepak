@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "update-flatpaks"
+version = "0.1.0"
+description = "Resolve a selected Flatpak closure and update its Flakepak lock"
+requires-python = ">=3.11"
+dependencies = ["PyGObject", "PyYAML"]
+
+[project.scripts]
+update-flatpaks = "flakepak_update:main"
+
+[tool.setuptools]
+py-modules = ["flakepak_update", "extra_data"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

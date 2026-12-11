@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Flakepak lock v1",
+  "type": "object",
+  "required": ["schemaVersion", "remote", "applications", "revisions"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "remote": {
+      "type": "object",
+      "required": ["name", "url", "collectionId", "gpgKeySha256"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "flathub" },
+        "url": { "const": "https://dl.flathub.org/repo/" },
+        "collectionId": { "const": "org.flathub.Stable" },
+        "gpgKeySha256": { "$ref": "#/$defs/checksum" }
+      }
+    },
+    "applications": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/application" }
+    },
+    "revisions": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/ref" },
+      "additionalProperties": { "$ref": "#/$defs/revision" }
+    }
+  },
+  "$defs": {
+    "checksum": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "hash": { "type": "string", "pattern": "^sha256-[A-Za-z0-9+/]{43}=$" },
+    "ref": { "type": "string", "pattern": "^(app|runtime)/[A-Za-z0-9_.-]+/x86_64/[A-Za-z0-9_.-]+$" },
+    "provider": { "enum": ["flathub", "manifest"] },
+    "request": {
+      "type": "object",
+      "required": ["branch", "pin", "provider"],
+      "additionalProperties": false,
+      "properties": {
+        "branch": { "const": "stable" },
+        "provider": { "$ref": "#/$defs/provider" },
+        "pin": {
+          "type": "object",
+          "required": ["version", "commit"],
+          "additionalProperties": false,
+          "properties": {
+            "version": { "type": ["string", "null"], "minLength": 1 },
+            "commit": { "anyOf": [{ "$ref": "#/$defs/checksum" }, { "type": "null" }] }
+          }
+        },
+        "manifest": { "type": "string" },
+        "fallbackManifest": { "type": "string" }
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "required": ["manifest", "treeHash", "sourceCacheHash", "buildRevisions", "outputs"],
+      "properties": {
+        "manifest": { "type": "string" },
+        "treeHash": { "$ref": "#/$defs/hash" },
+        "sourceCacheHash": { "$ref": "#/$defs/hash" },
+        "sourceKind": { "const": "flathub-github" },
+        "fetchSubmodules": { "type": "boolean" },
+        "revision": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+        "buildRevisions": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/ref" },
+          "additionalProperties": { "$ref": "#/$defs/revision" }
+        },
+        "outputs": { "type": "array", "items": { "$ref": "#/$defs/ref" }, "uniqueItems": true }
+      }
+    },
+    "application": {
+      "type": "object",
+      "required": ["request", "primary", "runtime", "related"],
+      "additionalProperties": false,
+      "properties": {
+        "request": { "$ref": "#/$defs/request" },
+        "primary": { "$ref": "#/$defs/ref" },
+        "runtime": { "$ref": "#/$defs/ref" },
+        "related": { "type": "array", "items": { "$ref": "#/$defs/ref" }, "uniqueItems": true },
+        "fallback": { "type": "object" },
+        "recipe": { "$ref": "#/$defs/recipe" },
+        "provenance": { "type": "object" }
+      }
+    },
+    "extraDataSource": {
+      "type": "object",
+      "required": ["name", "url", "sha256", "downloadSize", "installedSize"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9._+-]+$", "not": { "enum": [".", ".."] } },
+        "url": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]+)?([/?][!-~]*)?$", "not": { "pattern": "[#\\\\]" } },
+        "sha256": { "$ref": "#/$defs/checksum" },
+        "downloadSize": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
+        "installedSize": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 }
+      }
+    },
+    "revision": {
+      "type": "object",
+      "required": ["commit", "contentChecksum", "provider", "narHash"],
+      "additionalProperties": false,
+      "properties": {
+        "commit": { "$ref": "#/$defs/checksum" },
+        "contentChecksum": { "$ref": "#/$defs/checksum" },
+        "provider": { "$ref": "#/$defs/provider" },
+        "narHash": { "$ref": "#/$defs/hash" },
+        "recipe": { "type": "string" },
+        "extraData": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/extraDataSource" }
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "version": { "type": "string" },
+            "projectLicense": { "type": ["string", "null"], "minLength": 1, "pattern": "\\S" }
+          }
+        }
+      }
+    }
+  }
+}

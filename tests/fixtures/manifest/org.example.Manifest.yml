@@ -1,0 +1,7 @@
+id: org.example.Manifest
+runtime: org.example.Platform
+runtime-version: stable
+sdk: org.example.Platform
+appstream-compose: false
+separate-locales: false
+modules: []

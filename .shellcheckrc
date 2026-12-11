@@ -1,0 +1,3 @@
+# Build scripts read their inputs from environment variables that the
+# derivation sets, which shellcheck cannot see.
+disable=SC2154

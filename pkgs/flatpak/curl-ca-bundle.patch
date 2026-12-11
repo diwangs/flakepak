@@ -1,0 +1,12 @@
+--- a/src/builder-utils.c
++++ b/src/builder-utils.c
+@@ -1296,6 +1296,9 @@
+   static gchar error_buffer[CURL_ERROR_SIZE];
+   g_autofree gchar *url = g_uri_to_string (uri);
+ 
++  const char *ca = g_getenv ("FLAKEPAK_BUILDER_CA");
++  if (ca != NULL)
++    curl_easy_setopt (session, CURLOPT_CAINFO, ca);
+   curl_easy_setopt (session, CURLOPT_URL, url);
+   curl_easy_setopt (session, CURLOPT_REFERER, http_referer);
+   curl_easy_setopt (session, CURLOPT_WRITEFUNCTION, builder_curl_write_cb);

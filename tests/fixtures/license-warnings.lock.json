@@ -1,0 +1,57 @@
+{
+  "applications": {
+    "org.example.OtherApp": {
+      "primary": "app/org.example.OtherApp/x86_64/stable",
+      "related": [],
+      "request": {
+        "branch": "stable",
+        "pin": {
+          "commit": null,
+          "version": null
+        },
+        "provider": "flathub"
+      },
+      "runtime": "runtime/org.example.Platform/x86_64/stable"
+    },
+    "org.example.TestApp": {
+      "primary": "app/org.example.TestApp/x86_64/stable",
+      "related": [],
+      "request": {
+        "branch": "stable",
+        "pin": {
+          "commit": null,
+          "version": null
+        },
+        "provider": "flathub"
+      },
+      "runtime": "runtime/org.example.Platform/x86_64/stable"
+    }
+  },
+  "remote": {
+    "name": "fixture"
+  },
+  "revisions": {
+    "app/org.example.OtherApp/x86_64/stable": {
+      "commit": "2451a5c5d8ce508cc08c04b482c27eaf269dfb7dddabff486a14145745c85b50",
+      "contentChecksum": "6c2084540ded426d8743cf4211e6d4ddc815177affe8a3a7d8fdfcd0198fc383",
+      "metadata": {
+        "projectLicense": "LicenseRef-fixture-unknown"
+      },
+      "narHash": "sha256-Tlh/Jm8Qpk+yTWXaBDlObFcLzr93DWAgoF7+Ca7TV/U=",
+      "provider": "flathub"
+    },
+    "app/org.example.TestApp/x86_64/stable": {
+      "commit": "850783d669582cacccd3f4dc616f6d4815ae35d51b2852b7bf6371663e11d57c",
+      "contentChecksum": "e47c4ffcf8760323f876065b0a15a8b4a65495f57c057f2168db87baff027c17",
+      "narHash": "sha256-x/EaigXeB6GFV4KhRttopsQbfFPDXxlp2aQeCOPbrag=",
+      "provider": "flathub"
+    },
+    "runtime/org.example.Platform/x86_64/stable": {
+      "commit": "fe6f8ad1cca6e8519a45e710b0cd91c1fb6fb0751a8223b2e6f5e2c0a7d17611",
+      "contentChecksum": "06db82f11129a5c36b302cb830ee8b3712ed5073f497ce0648e1e5a314309bd1",
+      "narHash": "sha256-IOIJK6XH3y77O5CWeEmgIyGklrnTHAKUMv+jbCviceo=",
+      "provider": "flathub"
+    }
+  },
+  "schemaVersion": 1
+}
