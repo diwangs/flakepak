@@ -14,9 +14,9 @@ ref=test/example/x86_64/stable
 collectionId=org.example.Test
 ostree --repo="$repo" init --mode=archive --collection-id="$collectionId"
 ostree --repo="$repo" config set core.min-free-space-percent 0
-commit=$(ostree --repo="$repo" commit --branch="$ref" --tree="dir=$tree" --gpg-sign=fixture@example.org --subject=Fixture)
+commit=$(ostree --repo="$repo" commit --branch="$ref" --tree="dir=$tree" --owner-uid=0 --owner-gid=0 --no-xattrs --gpg-sign=fixture@example.org --subject=Fixture)
 echo 'second revision' > "$tree/file"
-ostree --repo="$repo" commit --branch="$ref" --tree="dir=$tree" --gpg-sign=fixture@example.org --subject=Second
+ostree --repo="$repo" commit --branch="$ref" --tree="dir=$tree" --owner-uid=0 --owner-gid=0 --no-xattrs --gpg-sign=fixture@example.org --subject=Second
 ostree --repo="$repo" summary --update --gpg-sign=fixture@example.org
 
 python -u - "$TMPDIR/server" > "$TMPDIR/server.log" 2>&1 <<'PY' &
@@ -50,6 +50,16 @@ bash "$fetchRevision"
 test "$(ostree --repo="$out/repo" rev-parse "$ref")" = "$commit"
 test "$(ostree --repo="$out/repo" refs)" = "$ref"
 ostree --repo="$out/repo" show --list-detached-metadata-keys "$commit" | grep -Fx ostree.gpgsigs
+
+# A remote missing a loose object that a from-scratch static delta carries.
+ostree --repo="$repo" static-delta generate --empty --to="$commit"
+ostree --repo="$repo" summary --update --gpg-sign=fixture@example.org
+missing=$(ostree --repo="$repo" ls -C "$commit" /file | awk '{print $5}')
+mv "$repo/objects/${missing:0:2}/${missing:2}.filez" "$TMPDIR/missing.filez"
+export out="$TMPDIR/delta"
+bash "$fetchRevision"
+# Earlier checks on exact opened its repository, which created tmp/cache.
+diff -r --exclude=tmp "$TMPDIR/exact" "$out"
 
 export collectionId=org.example.Other
 export out="$TMPDIR/wrong-collection"

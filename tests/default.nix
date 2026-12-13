@@ -68,6 +68,7 @@ in
   };
   manifest = import ./manifest.nix { inherit api fixture; };
   manifest-git = import ./manifest-git.nix { inherit pkgs api fixture; };
+  manifest-sdk-extension = import ./manifest-sdk-extension.nix { inherit pkgs api fixture; };
   extra-data = import ./extra-data.nix { inherit pkgs api fixture; };
   extensions = import ./extensions.nix { inherit pkgs api fixture; };
   gsettings = import ./gsettings.nix { inherit pkgs api fixture; };

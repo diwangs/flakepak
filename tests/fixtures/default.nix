@@ -16,6 +16,7 @@ let
           pkgs.ostree
         ];
         inherit fixtureCommand greetCommand;
+        busybox = "${pkgs.pkgsStatic.busybox}/bin/busybox";
       }
       ''
         export HOME="$TMPDIR"
@@ -28,6 +29,9 @@ let
   translatedId = "org.example.Translated";
   translated = "app/org.example.Translated/x86_64/stable";
   locale = "runtime/org.example.Translated.Locale/x86_64/stable";
+  # An SDK with an extension point and an extension that fills it.
+  sdk = "runtime/org.example.Sdk/x86_64/stable";
+  sdkExtension = "runtime/org.example.Sdk.Extension.tool/x86_64/stable";
   importRef =
     ref:
     api.importOstreeRevision {
@@ -54,6 +58,8 @@ in
     translatedId
     translated
     locale
+    sdk
+    sdkExtension
     importRef
     importLocked
     ;

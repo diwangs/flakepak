@@ -1,0 +1,13 @@
+id: org.example.SdkExtension
+runtime: org.example.Platform
+runtime-version: stable
+sdk: org.example.Sdk
+sdk-extensions:
+  - org.example.Sdk.Extension.tool
+appstream-compose: false
+separate-locales: false
+modules:
+  - name: tool-output
+    buildsystem: simple
+    build-commands:
+      - /usr/lib/sdk/tool/bin/tool > /app/extension-output

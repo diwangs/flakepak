@@ -71,3 +71,40 @@ METADATA
 flatpak build-export --arch=x86_64 --timestamp=2024-01-01T00:00:00Z "$repo" "$build" stable
 flatpak build-export --runtime --files=files --arch=x86_64 --timestamp=2024-01-01T00:00:00Z \
     "$repo" locale stable
+
+# A separate SDK with an extension point, and an SDK extension filling it, for
+# manifests that declare sdk-extensions. The SDK carries a static shell so that
+# build commands can run.
+sdk=org.example.Sdk
+# Like real SDKs, ship the extension mount point: /usr is read-only in builds.
+mkdir -p sdk/usr/bin sdk/usr/lib/sdk
+install -m755 "$busybox" sdk/usr/bin/busybox
+ln -s busybox sdk/usr/bin/sh
+cat > sdk/metadata <<METADATA
+[Runtime]
+name=$sdk
+runtime=$runtime/x86_64/stable
+sdk=$sdk/x86_64/stable
+
+[Extension $sdk.Extension]
+directory=lib/sdk
+subdirectories=true
+no-autodownload=true
+METADATA
+flatpak build-export --runtime --files=usr --arch=x86_64 --timestamp=2024-01-01T00:00:00Z "$repo" sdk stable
+
+mkdir -p tool/files/bin
+cat > tool/files/bin/tool <<'TOOL'
+#!/bin/sh
+echo extension-ok
+TOOL
+chmod 755 tool/files/bin/tool
+cat > tool/metadata <<METADATA
+[Runtime]
+name=$sdk.Extension.tool
+
+[ExtensionOf]
+ref=runtime/$sdk/x86_64/stable
+METADATA
+flatpak build-export --runtime --files=files --arch=x86_64 --timestamp=2024-01-01T00:00:00Z \
+    "$repo" tool stable

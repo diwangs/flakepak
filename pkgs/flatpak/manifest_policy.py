@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 
 import yaml
 
+# A Flatpak ID: at least two dot-separated elements.
+EXTENSION_ID = r"[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)+"
+
 
 def local_path(root, parent, relative):
     path = Path(relative)
@@ -69,8 +72,9 @@ def sources(root, parent, source, active):
         if kind == "git":
             if not re.fullmatch("[0-9a-f]{40}", source.get("commit", "")):
                 raise ValueError(f"Git source requires a full Git commit: {url}")
-        elif not re.fullmatch("[0-9a-fA-F]{64}", source.get("sha256", "")):
-            raise ValueError(f"remote source requires SHA-256: {url}")
+        elif not (re.fullmatch("[0-9a-fA-F]{64}", source.get("sha256", ""))
+                  or re.fullmatch("[0-9a-fA-F]{128}", source.get("sha512", ""))):
+            raise ValueError(f"remote source requires SHA-256 or SHA-512: {url}")
 
 
 def validate(root, manifest, app_id):
@@ -82,8 +86,14 @@ def validate(root, manifest, app_id):
         raise ValueError(f"manifest declares {declared_id!r}, expected {app_id!r}")
     if recipe.get("branch", "stable") != "stable":
         raise ValueError("only the stable application branch is supported")
-    if recipe.get("add-build-extensions") or recipe.get("sdk-extensions"):
-        raise ValueError("explicit SDK extensions are not supported in the manifest builder")
+    if recipe.get("add-build-extensions"):
+        raise ValueError("add-build-extensions are not supported in the manifest builder")
+    extensions = recipe.get("sdk-extensions", [])
+    if not isinstance(extensions, list):
+        raise ValueError("sdk-extensions must be a list")
+    for extension in extensions:
+        if not isinstance(extension, str) or not re.fullmatch(EXTENSION_ID, extension):
+            raise ValueError(f"invalid SDK extension ID {extension!r}")
     for candidate in root.rglob("*"):
         if candidate.is_symlink() and not candidate.resolve(strict=True).is_relative_to(root):
             raise ValueError(f"source symlink {candidate} escapes {root}")

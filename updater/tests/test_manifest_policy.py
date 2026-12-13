@@ -51,5 +51,55 @@ class ManifestPolicyTests(unittest.TestCase):
                 "id: org.example.App\nmodules:\n  - name: example\n"
                 "    sources:\n      - type: archive\n        url: https://example.org/app.tar.gz\n"
             )
-            with self.assertRaisesRegex(ValueError, "requires SHA-256"):
+            with self.assertRaisesRegex(ValueError, "requires SHA-256 or SHA-512"):
+                validate(path, "app.yml", "org.example.App")
+
+    def test_sha512_download(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / "app.yml").write_text(
+                "id: org.example.App\nmodules:\n  - name: example\n"
+                "    sources:\n      - type: file\n        url: https://example.org/app.tgz\n"
+                f"        sha512: {'a' * 128}\n"
+            )
+            validate(path, "app.yml", "org.example.App")
+
+    def test_md5_download(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / "app.yml").write_text(
+                "id: org.example.App\nmodules:\n  - name: example\n"
+                "    sources:\n      - type: file\n        url: https://example.org/app.tgz\n"
+                f"        md5: {'a' * 32}\n"
+            )
+            with self.assertRaisesRegex(ValueError, "requires SHA-256 or SHA-512"):
+                validate(path, "app.yml", "org.example.App")
+
+    def test_sdk_extensions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / "app.yml").write_text(
+                "id: org.example.App\nsdk-extensions:\n"
+                "  - org.freedesktop.Sdk.Extension.rust-stable\n"
+                "  - org.freedesktop.Sdk.Extension.node24\n"
+            )
+            validate(path, "app.yml", "org.example.App")
+
+    def test_invalid_sdk_extension(self):
+        for value in ["sdk-extensions: org.example.Tool", "sdk-extensions: [../escape]",
+                      "sdk-extensions: [single]", "sdk-extensions: [{id: org.example.Tool}]"]:
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as temp:
+                path = Path(temp)
+                (path / "app.yml").write_text(f"id: org.example.App\n{value}\n")
+                with self.assertRaisesRegex(ValueError, "sdk-extensions must be a list|invalid SDK extension"):
+                    validate(path, "app.yml", "org.example.App")
+
+    def test_add_build_extensions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / "app.yml").write_text(
+                "id: org.example.App\nadd-build-extensions:\n"
+                "  org.example.Tool:\n    directory: tool\n    version: '1'\n"
+            )
+            with self.assertRaisesRegex(ValueError, "add-build-extensions are not supported"):
                 validate(path, "app.yml", "org.example.App")

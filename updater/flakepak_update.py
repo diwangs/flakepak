@@ -575,6 +575,31 @@ class Resolver:
             raise UpdateError(f"{app_id}: historical manifest tree hash changed")
         return root
 
+    def add_build_dependency(self, app_id, steps, build_revisions):
+        for dep, commit in steps.items():
+            if dep in build_revisions:
+                if build_revisions[dep]["commit"] != commit:
+                    raise UpdateError(f"{app_id}: build dependency {dep} changed during resolution")
+                continue
+            metadata, _, _ = self.signed_metadata(dep, commit)
+            if metadata.get(SOURCES):
+                raise UpdateError(f"{dep}@{commit}: extra data is unsupported for manifest build dependencies")
+            build_revisions[dep] = self.revision(dep, commit)
+
+    def sdk_extension(self, app_id, extension_id, sdk, sdk_metadata):
+        """Resolve an SDK extension at the first branch the SDK's extension point lists."""
+        _, branches = extension_point(extension_id, [(sdk, sdk_metadata)])
+        for branch in branches:
+            ref = f"runtime/{extension_id}/{ARCH}/{branch}"
+            if not re.fullmatch(REF, ref):
+                raise UpdateError(f"{app_id}: invalid SDK extension ref {ref}")
+            try:
+                return self.transaction(ref)
+            except (UpdateError, self.glib.Error):
+                continue
+        raise UpdateError(f"{app_id}: SDK extension {extension_id} is not published for {sdk} "
+                          f"on branch {' or '.join(branches)}")
+
     def resolve_manifest(self, app_id, request, recipe, previous, old):
         app_ref = f"app/{app_id}/{ARCH}/stable"
         fallback = previous.get("fallback") if previous else None
@@ -610,6 +635,9 @@ class Resolver:
         for ref in build_refs:
             if not re.fullmatch(REF, ref):
                 raise UpdateError(f"{app_id}: invalid build dependency {ref}")
+        extensions = manifest.get("sdk-extensions", [])
+        if not isinstance(extensions, list) or not all(isinstance(ext, str) for ext in extensions):
+            raise UpdateError(f"{app_id}: sdk-extensions must be a list of IDs")
         print(f"Prefetching sources for {app_id}", file=sys.stderr)
         source_hash = self.probe_manifest_hash(app_id, recipe, "sources")
         build_revisions = {}
@@ -618,13 +646,12 @@ class Resolver:
             steps = self.transaction(ref)
             if ref == runtime:
                 runtime_refs = steps.keys()
-            for dep, commit in steps.items():
-                if dep in build_revisions and build_revisions[dep]["commit"] != commit:
-                    raise UpdateError(f"{app_id}: build dependency {dep} changed during resolution")
-                metadata, _, _ = self.signed_metadata(dep, commit)
-                if metadata.get(SOURCES):
-                    raise UpdateError(f"{dep}@{commit}: extra data is unsupported for manifest build dependencies")
-                build_revisions[dep] = self.revision(dep, commit)
+            self.add_build_dependency(app_id, steps, build_revisions)
+        if extensions:
+            sdk_metadata, _, _ = self.signed_metadata(sdk, build_revisions[sdk]["commit"])
+            for extension_id in extensions:
+                steps = self.sdk_extension(app_id, extension_id, sdk, sdk_metadata["xa.metadata"])
+                self.add_build_dependency(app_id, steps, build_revisions)
         built_recipe = {**recipe, "buildRevisions": build_revisions,
                         "sourceCacheHash": source_hash}
         print(f"Building pinned manifest for {app_id}", file=sys.stderr)

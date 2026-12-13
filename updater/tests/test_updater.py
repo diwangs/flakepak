@@ -1,6 +1,7 @@
 import copy
 import gzip
 import io
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -187,6 +188,62 @@ class UpdaterTests(unittest.TestCase):
         resolver.github_tree.assert_called_once_with(BETA, "1" * 40)
         run.assert_called_once_with("flatpak-builder", "--show-manifest", f"/historical/{BETA}.json", cwd=Path("."))
         self.assertEqual(self.old, unchanged)
+
+    def sdk_extension_resolver(self, published):
+        sdk = "runtime/org.example.Sdk/x86_64/1"
+        sdk_metadata = ("[Runtime]\nname=org.example.Sdk\n\n"
+                        "[Extension org.example.Sdk.Extension]\ndirectory=lib/sdk\n"
+                        "subdirectories=true\nversions=25.08;24.08\n")
+        resolver = object.__new__(FlatpakResolver)
+        resolver.directory = Path(".")
+        resolver.glib = Mock(Error=type("GLibError", (Exception,), {}))
+
+        def transaction(ref):
+            if ref.startswith("runtime/org.example.Sdk.Extension.") and ref not in published:
+                raise UpdateError(f"{ref} not found")
+            return {ref: ref[-1] * 64}
+
+        resolver.transaction = Mock(side_effect=transaction)
+        resolver.signed_metadata = Mock(side_effect=lambda ref, commit: (
+            {"xa.metadata": sdk_metadata} if ref == sdk else {}, None, ""))
+        resolver.revision = Mock(side_effect=lambda ref, commit: {"commit": commit, "provider": "flathub"})
+        resolver.probe_manifest_hash = Mock(return_value="source-hash")
+        resolver.manifest_build = Mock(side_effect=UpdateError("stop before build"))
+        manifest = {"runtime": "org.example.Platform", "sdk": "org.example.Sdk", "runtime-version": "1",
+                    "sdk-extensions": ["org.example.Sdk.Extension.tool"]}
+        return resolver, sdk, manifest
+
+    def resolve_with_manifest(self, resolver, manifest):
+        with (
+            patch.dict("os.environ", {"FLAKEPAK_BUILDER": "flatpak-builder"}),
+            patch("flakepak_update.run", return_value=CompletedProcess([], 0, json.dumps(manifest))),
+        ):
+            resolver.resolve_manifest(ALPHA, {"provider": "manifest"},
+                                      {"src": "/recipe", "manifest": ALPHA + ".yml"}, None, self.old)
+
+    def test_manifest_pins_sdk_extensions_as_build_dependencies(self):
+        extension = "runtime/org.example.Sdk.Extension.tool/x86_64/24.08"
+        resolver, sdk, manifest = self.sdk_extension_resolver({extension})
+        with self.assertRaisesRegex(UpdateError, "stop before build"):
+            self.resolve_with_manifest(resolver, manifest)
+        built = resolver.manifest_build.call_args.args[1]
+        # 25.08 is listed first but unpublished, so 24.08 is pinned.
+        self.assertEqual(set(built["buildRevisions"]), {RUNTIME, sdk, extension})
+        self.assertEqual(built["buildRevisions"][extension]["commit"], "8" * 64)
+        resolver.signed_metadata.assert_any_call(sdk, "1" * 64)
+
+    def test_manifest_reports_unpublished_sdk_extension(self):
+        resolver, sdk, manifest = self.sdk_extension_resolver(set())
+        with self.assertRaisesRegex(UpdateError, "org.example.Sdk.Extension.tool is not published for "
+                                                 f"{sdk} on branch 25.08 or 24.08"):
+            self.resolve_with_manifest(resolver, manifest)
+        resolver.manifest_build.assert_not_called()
+
+    def test_manifest_rejects_sdk_extension_without_point(self):
+        resolver, _, manifest = self.sdk_extension_resolver(set())
+        manifest["sdk-extensions"] = ["org.other.Extension"]
+        with self.assertRaisesRegex(UpdateError, "no extension point"):
+            self.resolve_with_manifest(resolver, manifest)
 
     def test_retained_manifest_reads_its_output(self):
         locked = {
